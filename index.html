@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DigitalLandX – MVP Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #050816;
+      color: #f9fafb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .app {
+      background: #020617;
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      padding: 24px;
+      max-width: 1100px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 800px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 24px;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: #9ca3af;
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid #1f2937;
+      background: linear-gradient(135deg, #020617, #020617);
+      color: #e5e7eb;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .badge-dot.green { background: #22c55e; }
+    .badge-dot.yellow { background: #eab308; }
+    .badge-dot.red { background: #ef4444; }
+
+    .map-card {
+      border-radius: 16px;
+      padding: 18px;
+      background: radial-gradient(circle at top left, #111827, #020617);
+      border: 1px solid #111827;
+    }
+
+    .map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .map-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .map-legend {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      color: #9ca3af;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+
+    .status-available { background: #16a34a; }
+    .status-reserved { background: #eab308; }
+    .status-owned { background: #ef4444; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      padding-top: 8px;
+    }
+
+    .plot-tile {
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-size: 13px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+      background: linear-gradient(135deg, #020617, #020617);
+    }
+
+    .plot-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+      border-color: #22c55e;
+    }
+
+    .plot-id {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .plot-status-label {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    .plot-tile.available {
+      border-color: #15803d;
+    }
+
+    .plot-tile.reserved {
+      border-color: #eab308;
+      background: linear-gradient(135deg, #78350f, #020617);
+    }
+
+    .plot-tile.owned {
+      border-color: #b91c1c;
+      background: linear-gradient(135deg, #7f1d1d, #020617);
+    }
+
+    .status-pill {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .status-pill.available { color: #4ade80; }
+    .status-pill.reserved { color: #facc15; }
+    .status-pill.owned { color: #fca5a5; }
+
+    .right-panel {
+      border-radius: 16px;
+      padding: 18px;
+      background: radial-gradient(circle at top right, #111827, #020617);
+      border: 1px solid #111827;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .right-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: #d1d5db;
+    }
+
+    .field input,
+    .field textarea {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #f9fafb;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.3);
+    }
+
+    .field textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #022c22;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.35);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(34, 197, 94, 0.45);
+    }
+
+    .btn-secondary {
+      background: #020617;
+      color: #e5e7eb;
+      border: 1px solid #1f2937;
+    }
+
+    .btn-secondary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.8);
+    }
+
+    .small-text {
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.5;
+    }
+
+    .selected-plot-label {
+      font-size: 13px;
+      color: #9ca3af;
+    }
+
+    .selected-plot-id {
+      font-weight: 600;
+      color: #a855f7;
+    }
+
+    .reserved-list {
+      border-radius: 10px;
+      border: 1px dashed #1f2937;
+      padding: 10px;
+      max-height: 120px;
+      overflow-y: auto;
+      font-size: 11px;
+      background: rgba(15, 23, 42, 0.7);
+    }
+
+    .reserved-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .reserved-item span {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div>
+      <h1>DigitalLandX · MVP Map</h1>
+      <p class="subtitle">
+        Click any plot to claim it. This is a basic MVP storing data in your browser (localStorage) only.
+      </p>
+
+      <div class="badge-row">
+        <span class="badge">
+          <span class="badge-dot green"></span> Student Prototype
+        </span>
+        <span class="badge">
+          <span class="badge-dot yellow"></span> LocalStorage Only
+        </span>
+        <span class="badge">
+          <span class="badge-dot red"></span> Not Production Backend
+        </span>
+      </div>
+
+      <div class="map-card">
+        <div class="map-header">
+          <div class="map-title">Global Digital Land · Zone Alpha (3×5)</div>
+          <div class="map-legend">
+            <span class="legend-item">
+              <span class="status-dot status-available"></span> Available
+            </span>
+            <span class="legend-item">
+              <span class="status-dot status-reserved"></span> Reserved
+            </span>
+            <span class="legend-item">
+              <span class="status-dot status-owned"></span> Owned
+            </span>
+          </div>
+        </div>
+
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div>
+        <h2 class="right-title">Claim / Reserve Plot</h2>
+        <p class="selected-plot-label">
+          Selected Plot:
+          <span class="selected-plot-id" id="selectedPlot">None</span>
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="name">Your Name</label>
+        <input id="name" placeholder="e.g. Piyush Dixit" />
+      </div>
+
+      <div class="field">
+        <label for="contact">Contact (Email / Instagram / WhatsApp)</label>
+        <input id="contact" placeholder="e.g. @username or +91..." />
+      </div>
+
+      <div class="field">
+        <label for="bio">Short Tagline / Use Case</label>
+        <textarea id="bio" placeholder="e.g. Portfolio land, startup HQ, creator hub..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="reserveBtn">
+          Reserve Plot
+        </button>
+        <button class="btn-secondary" id="clearBtn">
+          Clear Selection
+        </button>
+      </div>
+
+      <p class="small-text">
+        This MVP stores plot reservations in <b>your browser only</b> using localStorage.
+        For a real product, this would be connected to a backend (Firebase, Supabase, etc.) and payment gateway.
+      </p>
+
+      <div>
+        <p class="right-title" style="font-size:13px; margin-bottom:6px;">Reserved / Owned Plots (local)</p>
+        <div class="reserved-list" id="reservedList">
+          <span class="small-text">No plots reserved yet.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const rows = ["A", "B", "C"];
+    const cols = [1, 2, 3, 4, 5];
+    const storageKey = "digitallandx_mvp_plots_v1";
+
+    let plots = {};
+    let selectedPlotId = null;
+
+    function loadPlots() {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          plots = JSON.parse(saved);
+        } catch (e) {
+          plots = {};
+        }
+      }
+      // Initialize missing plots as available
+      rows.forEach((r) => {
+        cols.forEach((c) => {
+          const id = r + c;
+          if (!plots[id]) {
+            plots[id] = {
+              id,
+              status: "available", // available | reserved | owned
+              name: "",
+              contact: "",
+              bio: "",
+              timestamp: null,
+            };
+          }
+        });
+      });
+      savePlots();
+    }
+
+    function savePlots() {
+      localStorage.setItem(storageKey, JSON.stringify(plots));
+      renderGrid();
+      renderReservedList();
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      rows.forEach((r) => {
+        cols.forEach((c) => {
+          const id = r + c;
+          const plot = plots[id];
+
+          const tile = document.createElement("div");
+          tile.classList.add("plot-tile", plot.status);
+
+          const pill = document.createElement("div");
+          pill.classList.add("status-pill", plot.status);
+          pill.textContent =
+            plot.status === "available"
+              ? "Available"
+              : plot.status === "reserved"
+              ? "Reserved"
+              : "Owned";
+
+          const labelId = document.createElement("div");
+          labelId.className = "plot-id";
+          labelId.textContent = id;
+
+          const labelStatus = document.createElement("div");
+          labelStatus.className = "plot-status-label";
+          labelStatus.textContent =
+            plot.status === "available"
+              ? "Tap to claim"
+              : plot.name
+              ? plot.name
+              : "Taken";
+
+          tile.appendChild(pill);
+          tile.appendChild(labelId);
+          tile.appendChild(labelStatus);
+
+          tile.addEventListener("click", () => {
+            selectedPlotId = id;
+            document.getElementById("selectedPlot").textContent = id;
+            // preload data if already reserved
+            document.getElementById("name").value = plot.name || "";
+            document.getElementById("contact").value = plot.contact || "";
+            document.getElementById("bio").value = plot.bio || "";
+          });
+
+          grid.appendChild(tile);
+        });
+      });
+    }
+
+    function renderReservedList() {
+      const container = document.getElementById("reservedList");
+      const reserved = Object.values(plots).filter(
+        (p) => p.status === "reserved" || p.status === "owned"
+      );
+
+      container.innerHTML = "";
+
+      if (reserved.length === 0) {
+        const span = document.createElement("span");
+        span.className = "small-text";
+        span.textContent = "No plots reserved yet.";
+        container.appendChild(span);
+        return;
+      }
+
+      reserved
+        .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+        .forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "reserved-item";
+
+          const left = document.createElement("span");
+          left.textContent = p.id + " · " + (p.name || "Unnamed");
+
+          const right = document.createElement("span");
+          right.textContent =
+            p.status === "reserved"
+              ? "Reserved"
+              : "Owned";
+
+          row.appendChild(left);
+          row.appendChild(right);
+          container.appendChild(row);
+        });
+    }
+
+    function reserveSelectedPlot() {
+      if (!selectedPlotId) {
+        alert("Please select a plot from the map first.");
+        return;
+      }
+      const nameInput = document.getElementById("name").value.trim();
+      const contactInput = document.getElementById("contact").value.trim();
+      const bioInput = document.getElementById("bio").value.trim();
+
+      if (!nameInput || !contactInput) {
+        alert("Name and contact are required to reserve a plot.");
+        return;
+      }
+
+      const plot = plots[selectedPlotId];
+      if (!plot) return;
+
+      if (plot.status === "owned") {
+        alert("This plot is already marked as owned.");
+        return;
+      }
+
+      plot.status = "reserved";
+      plot.name = nameInput;
+      plot.contact = contactInput;
+      plot.bio = bioInput;
+      plot.timestamp = Date.now();
+
+      plots[selectedPlotId] = plot;
+      savePlots();
+      alert("Plot " + selectedPlotId + " reserved locally on this device.");
+    }
+
+    function clearSelection() {
+      selectedPlotId = null;
+      document.getElementById("selectedPlot").textContent = "None";
+      document.getElementById("name").value = "";
+      document.getElementById("contact").value = "";
+      document.getElementById("bio").value = "";
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadPlots();
+      document
+        .getElementById("reserveBtn")
+        .addEventListener("click", reserveSelectedPlot);
+      document
+        .getElementById("clearBtn")
+        .addEventListener("click", clearSelection);
+    });
+  </script>
+</body>
+</html>
